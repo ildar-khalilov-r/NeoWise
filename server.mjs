@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
+import { readFile, realpath } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { classify } from "./mock-ai.mjs";
 
@@ -58,6 +58,11 @@ export function createAppServer() {
   });
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  createAppServer().listen(Number(process.env.PORT || 3000), "127.0.0.1");
+const entryPath = process.argv[1];
+if (entryPath) {
+  // Node can keep the junction path in argv while resolving the module URL to the real path.
+  const resolvedEntryPath = await realpath(entryPath).catch(() => entryPath);
+  if ([entryPath, resolvedEntryPath].some((path) => import.meta.url === pathToFileURL(path).href)) {
+    createAppServer().listen(Number(process.env.PORT || 3000), "127.0.0.1");
+  }
 }

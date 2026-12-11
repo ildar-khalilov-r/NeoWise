@@ -60,11 +60,13 @@ for (const marker of ["[error]", "[bad-json]", "[bad-topic]", "[empty-draft]"]) 
   });
 }
 
-test("returns manual review when the model exceeds its deadline", async () => {
+test("returns manual review when the model exceeds its deadline", async (t) => {
+  const timeout = t.mock.method(AbortSignal, "timeout");
   const started = performance.now();
   const response = await post(JSON.stringify({ text: "Проверка [timeout]" }));
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), manualReview);
+  assert.deepEqual(timeout.mock.calls.map((call) => call.arguments), [[300]]);
   const elapsed = performance.now() - started;
   assert.ok(elapsed >= 250 && elapsed < 1_000, `Timeout response took ${elapsed.toFixed(0)} ms`);
 });

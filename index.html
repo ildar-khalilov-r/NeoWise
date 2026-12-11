@@ -30,12 +30,18 @@
       ["other", "Другое"],
     ]);
     const manualReview = "Авторазбор не сработал. Разберите заявку вручную.";
+    let submittedText = "";
+
+    message.addEventListener("input", () => {
+      if (message.value.trim() !== submittedText) result.textContent = "";
+    });
 
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (submitButton.disabled) return;
 
       const text = message.value.trim();
+      submittedText = text;
       if (!text) {
         result.textContent = "Введите текст заявки.";
         message.focus();
@@ -44,23 +50,30 @@
 
       result.textContent = "";
       submitButton.disabled = true;
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 5_000);
+      let reply;
       try {
         const response = await fetch("/api/triage", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ text }),
+          signal: controller.signal,
         });
-        const reply = response.ok ? await response.json() : null;
-        const topic = topicLabels.get(reply?.topic);
-        if (reply?.status === "ready" && topic && typeof reply.draft === "string" && reply.draft.trim()) {
-          result.textContent = `Тема: ${topic}\n\nЧерновик ответа:\n${reply.draft}`;
-        } else {
-          result.textContent = manualReview;
-        }
+        reply = response.ok ? await response.json() : null;
       } catch {
-        result.textContent = manualReview;
+        reply = null;
       } finally {
+        clearTimeout(timeout);
         submitButton.disabled = false;
+      }
+
+      if (message.value.trim() !== text) return;
+      const topic = topicLabels.get(reply?.topic);
+      if (reply?.status === "ready" && topic && typeof reply.draft === "string" && reply.draft.trim()) {
+        result.textContent = `Тема: ${topic}\n\nЧерновик ответа:\n${reply.draft}`;
+      } else {
+        result.textContent = manualReview;
       }
     });
   </script>
